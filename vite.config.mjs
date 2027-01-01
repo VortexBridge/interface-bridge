@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import { collectionConfig } from './src/v2/collection-config.mjs';
@@ -23,6 +24,7 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "ES2022",
       outDir: 'build',
+      commonjsOptions: { strictRequires: true },
       rollupOptions: {
         input: path.resolve(__dirname, 'index.html'), // Replace with your entry file path
         output: {
@@ -39,6 +41,18 @@ export default defineConfig(({ mode }) => {
 
     },
     plugins: [
+      // Keep koilib's CommonJS import on its own installed package entry.
+      // Other importers retain their own versions and export conditions.
+      {
+        name: 'koilib-commonjs-entry',
+        apply: 'build',
+        enforce: 'pre',
+        resolveId(source, importer) {
+          if (source !== '@noble/hashes/sha256' || !importer) return null;
+          if (!/\/node_modules\/koilib\/lib\/[^/]+\.js$/.test(importer)) return null;
+          return createRequire(importer).resolve(source);
+        },
+      },
       react({
         jsxImportSource: '@emotion/react',
         babel: {
